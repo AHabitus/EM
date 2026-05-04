@@ -1,0 +1,71 @@
+*HTTP метод + URL
+POST /api/v1/auth/register
+
+*Входные параметры (тело запроса, JSON)
+Наименование	Тип	Обязательность	Ограничения
+firstName	string	да	Непустая строка, 1–100 символов
+lastName	string	да	Непустая строка, 1–100 символов
+userName	string	да	Непустая строка, 3–50 символов, уникальное значение в системе
+password	string	да	Строка; минимум 8 символов, содержит хотя бы одну цифру (0-9), одну 				заглавную букву (A-Z), одну строчную (a-z), один не буквенно-цифровой 				символ (спецсимвол)
+captchaToken	string	да	Токен, полученный от виджета reCAPTCHA, непустая строка
+
+*Выходные параметры (успешный ответ 201 Created)
+Наименование	Тип	Обязательность	Описание
+id	string (UUID)	да	Уникальный идентификатор созданного пользователя
+userName	string	да	Имя пользователя
+firstName	string	да	Имя
+lastName	string	да	Фамилия
+createdAt	string 	да	Временная метка создания записи
+
+*Выходные параметры при ответе с ошибкой
+Для всех клиентских ошибок (4xx) и серверной (500) возвращается объект:
+Наименование	Тип	Обязательность	Описание
+error		string	да		Код ошибки (машинно-читаемый идентификатор)
+message		string	да		Человеко-читаемое описание ошибки
+
+*Коды ответов и сообщения об ошибках
+Код состояния		Тип ошибки					Сообщение (message)
+400 Bad Request		Отсутствует обязательное поле
+			(firstName, lastName, userName,
+			password, captchaToken)				"field ... is required"
+400 Bad Request		Пароль не соответствует 
+			требованиям сложности				"Password must have at least one 										on alphanumeric character, one 
+									digital ('0'-'9'), one uppercase 									('A'-'Z'), one lowercase ('a'-'z'), 									one special character and Password 									must be eight characters or onger."
+400 Bad Request		Пустой или недействительный reCAPTCHA-токен	"Please verify reCaptcha to register!"
+409 Conflict		Пользователь с таким userName уже существует	"User exist!"
+500 Internal Server
+Error			Непредвиденная ошибка на стороне сервера	"An unexpected error occurred"
+
+*Пример запроса
+http
+POST /api/v1/auth/register HTTP/1.1
+Host: example.com
+Content-Type: application/json
+{
+  "firstName": "ivan",
+  "lastName": "ivanov",
+  "userName": "ivan",
+  "password": "Str0ng!Pass",
+  "captchaToken": "03AGdBq24..."
+}
+
+*Пример успешного ответа
+json
+HTTP/1.1 201 Created
+Content-Type: application/json
+{
+  "id": "d290f1ee-6c54-4b01-90e6-d701748f0851",
+  "firstName": "ivan",
+  "lastName": "ivanov",
+  "userName": "ivan",
+  "createdAt": "2026-05-04T10:15:30Z"
+}
+
+*Пример ответа с ошибкой (слабый пароль)
+json
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+{
+  "error": "WeakPassword",
+  "message": "Password must have at least one non alphanumeric character, one digital ('0'-'9'), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer."
+}

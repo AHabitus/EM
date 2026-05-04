@@ -1,0 +1,117 @@
+openapi: 3.0.3
+info:
+  title: Book Store User Registration API
+  version: 1.0.0
+paths:
+  /api/v1/auth/register:
+    post:
+      summary: Зарегистрировать нового пользователя
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - firstName
+                - lastName
+                - userName
+                - password
+                - captchaToken
+              properties:
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Имя пользователя
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Фамилия пользователя
+                userName:
+                  type: string
+                  minLength: 3
+                  maxLength: 50
+                  description: Уникальное имя пользователя
+                password:
+                  type: string
+                  minLength: 8
+                  description: >
+                    Пароль – минимум 8 символов, содержит цифру,
+                    заглавную и строчную буквы, а также не буквенно-цифровой символ.
+                captchaToken:
+                  type: string
+                  description: Токен reCAPTCHA
+      responses:
+        '201':
+          description: Пользователь успешно создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  userName:
+                    type: string
+                  firstName:
+                    type: string
+                  lastName:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+        '400':
+          description: Ошибка валидации (поля, пароль, капча)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+              examples:
+                weakPassword:
+                  summary: Слабый пароль
+                  value:
+                    error: "WeakPassword"
+                    message: "Password must have at least one non alphanumeric character, one digital ('0'-'9'), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer."
+                invalidCaptcha:
+                  summary: Не пройдена капча
+                  value:
+                    error: "InvalidCaptcha"
+                    message: "Please verify reCaptcha to register!"
+        '409':
+          description: Пользователь уже существует
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+              example:
+                error: "UserExists"
+                message: "User exist!"
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+              example:
+                error: "InternalError"
+                message: "An unexpected error occurred"

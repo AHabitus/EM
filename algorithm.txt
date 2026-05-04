@@ -1,0 +1,50 @@
+Алгоритм выполняется при вызове метода POST /api/v1/auth/register.
+1.Приём запроса
+Сервис получает HTTP POST-запрос с телом в формате JSON.
+2.Парсинг тела запроса
+-Десериализовать JSON в объект.
+-Если тело отсутствует, имеет неверный формат или не является JSON, вернуть 400 Bad Request с сообщением "Invalid request body".
+3.Валидация наличия обязательных полей
+Проверить, что все поля (firstName, lastName, userName, password, captchaToken) присутствуют и не являются пустыми строками.
+-Для каждого отсутствующего/пустого поля вернуть 400 Bad Request с сообщением "field <имя_поля> is required".
+4.Проверка сложности пароля
+Убедиться, что password соответствует правилам:
+-длина ≥ 8 символов;
+-содержит хотя бы одну цифру (0-9);
+-содержит хотя бы одну заглавную букву (A-Z);
+-содержит хотя бы одну строчную букву (a-z);
+-содержит хотя бы один не буквенно-цифровой символ (спецсимвол).
+Если любое условие не выполнено – вернуть 400 Bad Request с телом:
+
+json
+{ "error": "WeakPassword", "message": "Password must have at least one non alphanumeric character, one digital ('0'-'9'), one uppercase ('A'-'Z'), one lowercase ('a'-'z'), one special character and Password must be eight characters or longer." }
+
+5.Проверка reCAPTCHA-токена
+-Если captchaToken отсутствует (после п.3) – вернуть 400 Bad Request:
+{ "error": "InvalidCaptcha", "message": "Please verify reCaptcha to register!" }.
+-Отправить запрос на верификацию к Google reCAPTCHA API (https://www.google.com/recaptcha/api/siteverify) с секретным ключом и полученным токеном.
+-Проанализировать ответ: если success != true (или для reCAPTCHA v3 оценка ниже порога), вернуть 400 Bad Request с тем же сообщением.
+-В случае сетевой ошибки или недоступности сервиса reCAPTCHA – вернуть 500 Internal Server Error.
+6.Проверка уникальности имени пользователя
+-Выполнить запрос к базе данных: поиск пользователя с userName (регистронезависимо).
+-Если такой пользователь существует, вернуть 409 Conflict:
+{ "error": "UserExists", "message": "User exist!" }.
+7.Хеширование пароля
+-Сгенерировать соль и вычислить криптостойкий хеш пароля (рекомендуется bcrypt / scrypt / Argon2).
+-Исходный пароль в открытом виде не сохраняется.
+8.Создание записи в БД
+-Сформировать объект пользователя: id = новый UUID (v4), userName, firstName, lastName как в запросе, 
+passwordHash – результат хеширования, createdAt = текущее время в UTC.
+-Вставить запись в таблицу пользователей.
+-При ошибке сохранения (например, нарушение уникальности из-за race condition) допустимо повторить проверку и вернуть 409 Conflict; иные ошибки БД – 500 Internal Server Error.
+9.Формирование и отправка успешного ответа
+Вернуть статус 201 Created и JSON-тело с публичными данными созданного пользователя:
+
+json
+{
+  "id": "<uuid>",
+  "userName": "...",
+  "firstName": "...",
+  "lastName": "...",
+  "createdAt": "<ISO8601>"
+}
